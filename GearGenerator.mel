@@ -1,0 +1,81 @@
+import maya.cmds as cmds
+import math
+
+# Глобальная переменная для хранения имени шестеренки
+gear_name = None
+
+# Функция для создания шестеренки
+def create_gear(teeth=10, length=0.5):
+    global gear_name
+
+    # Удаляем старую шестеренку, если она есть
+    if gear_name and cmds.objExists(gear_name):
+        cmds.delete(gear_name)
+
+    # Основные параметры
+    radius = 2  # Радиус центральной части
+    inner_radius = 1  # Внутренний радиус (дырка)
+    height = 1  # Высота шестеренки
+
+    # Создаем цилиндрическую основу
+    gear_name = cmds.polyCylinder(r=radius, h=height, sx=teeth * 2, sy=1, sz=1, ax=[0, 1, 0], ch=False)[0]
+
+    # Создаем зубцы
+    teeth_shapes = []
+    angle_step = 360 / teeth  # Угол между зубцами
+    for i in range(teeth):
+        angle = math.radians(i * angle_step)
+        x = math.cos(angle) * (radius + length * 0.5)  # Корректируем расположение зубцов ближе к окружности
+        z = math.sin(angle) * (radius + length * 0.5)
+        tooth = cmds.polyCube(w=length, h=height, d=length, ch=False)[0]
+        cmds.move(x, 0, z, tooth)
+        cmds.rotate(0, -i * angle_step, 0, tooth)
+        teeth_shapes.append(tooth)
+
+    # Объединяем основу и зубцы
+    gear_name = cmds.polyUnite([gear_name] + teeth_shapes, ch=False)[0]
+
+    # Создаем отверстие в центре
+    hole = cmds.polyCylinder(r=inner_radius, h=height * 2, sx=teeth, ch=False)[0]
+    cmds.move(0, 0, 0, hole)
+
+    # Используем `polyCBoolOp` вместо `polyBooleanDifference` для вырезания отверстия
+    gear_name = cmds.polyCBoolOp(gear_name, hole, op=2, ch=False)[0]
+
+    # Очистка истории
+    cmds.delete(ch=True)
+
+    cmds.select(gear_name)
+
+# Функция для обновления шестеренки при изменении параметров
+def update_gear(*args):
+    teeth = cmds.intSliderGrp(teeth_slider, q=True, v=True)
+    length = cmds.floatSliderGrp(length_slider, q=True, v=True)
+    create_gear(teeth, length)
+
+# Функция сброса параметров
+def reset_values(*args):
+    cmds.intSliderGrp(teeth_slider, e=True, v=10)
+    cmds.floatSliderGrp(length_slider, e=True, v=0.5)
+    update_gear()
+
+# UI
+def create_ui():
+    if cmds.window("GearGenerator", exists=True):
+        cmds.deleteUI("GearGenerator")
+
+    window = cmds.window("GearGenerator", title="Генератор шестеренки", widthHeight=(250, 150))
+    cmds.columnLayout(adjustableColumn=True)
+
+    global teeth_slider, length_slider
+
+    teeth_slider = cmds.intSliderGrp(label="Кол-во зубьев", min=5, max=30, value=10, step=1, field=True, dragCommand=update_gear)
+    length_slider = cmds.floatSliderGrp(label="Длина зубьев", min=0.1, max=2, value=0.5, step=0.1, field=True, dragCommand=update_gear)
+
+    cmds.button(label="Создать шестеренку", command=update_gear)
+    cmds.button(label="Сбросить", command=reset_values)
+
+    cmds.showWindow(window)
+
+# Запуск UI
+create_ui()

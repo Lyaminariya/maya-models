@@ -1,0 +1,71 @@
+window -rtf true -title "StairMaster";
+
+columnLayout;
+    floatSliderGrp -label "Step H" -field true sliderH;
+    floatSliderGrp -label "Step D" -field true sliderD;
+    floatSliderGrp -label "Step W" -field true sliderW;
+    intSliderGrp -label "Steps count" -field true numSteps;
+    floatSliderGrp -label "Rail H" -field true railH;
+    floatSliderGrp -label "Rail R1" -field true railR1;
+    floatSliderGrp -label "Rail R2" -field true railR2;
+    button -label "Make Stairs" -command "makeStairs";
+    
+showWindow;
+
+proc makeStairs () {
+    string $stairsGrp = "stairs_grp";
+    if (`objExists $stairsGrp`) {
+        delete $stairsGrp;
+    }
+    string $grp = `group -em -name $stairsGrp`;
+
+    float $stepH = `floatSliderGrp -q -value "sliderH"`;
+    float $stepW = `floatSliderGrp -q -value "sliderW"`;
+    float $stepD = `floatSliderGrp -q -value "sliderD"`;
+    int $numSteps = `intSliderGrp -q -value "numSteps"`;
+    float $railH = `floatSliderGrp -q -value "railH"`;
+    float $railR1 = `floatSliderGrp -q -value "railR1"`;
+    float $railR2 = `floatSliderGrp -q -value "railR2"`;
+
+    float $totH = $stepH * $numSteps;
+    float $totD = $stepD * $numSteps;
+    float $railAngle = atand($totD / $totH);
+    float $railLen = sqrt($totH * $totH + $totD * $totD);
+
+    string $objects[];
+
+    for ($i = 0; $i < $numSteps; ++$i) {
+        string $step[] = `polyCube -h $stepH -w $stepW -d $stepD`;
+        move -r 0 ($stepH * $i) ($stepD * $i);
+        $objects[size($objects)] = $step[0];
+
+        if ($railH > 0) {
+            // Левая стойка
+            string $leftRail[] = `polyCylinder -r $railR1 -h $railH`;
+            move -r ($stepW / 2) ($stepH * $i + 0.5 * $railH) ($stepD * $i);
+            $objects[size($objects)] = $leftRail[0];
+
+            // Правая стойка
+            string $rightRail[] = `polyCylinder -r $railR1 -h $railH`;
+            move -r (-$stepW / 2) ($stepH * $i + 0.5 * $railH) ($stepD * $i);
+            $objects[size($objects)] = $rightRail[0];
+        }
+    }
+
+    if ($railH > 0) {
+        // Левая перила
+        string $leftHandrail[] = `polyCylinder -r $railR2 -h $railLen`;
+        rotate -r $railAngle 0 0;
+        move -r ($stepW / 2) ($totH / 2 + $railH - 0.5 * $stepH) ($totD / 2 - 0.5 * $stepD);
+        $objects[size($objects)] = $leftHandrail[0];
+
+        // Правая перила
+        string $rightHandrail[] = `polyCylinder -r $railR2 -h $railLen`;
+        rotate -r $railAngle 0 0;
+        move -r (-$stepW / 2) ($totH / 2 + $railH - 0.5 * $stepH) ($totD / 2 - 0.5 * $stepD);
+        $objects[size($objects)] = $rightHandrail[0];
+    }
+
+    // Группируем все объекты
+    parent $objects $grp;
+}
